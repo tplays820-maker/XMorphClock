@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.view.View
 import android.view.ViewGroup
 import com.drdisagree.xmorphclock.xposed.clock.ClockHost
+import com.drdisagree.xmorphclock.xposed.clock.DepthLayer
 import com.drdisagree.xmorphclock.xposed.hook.HookEnv
 import com.drdisagree.xmorphclock.xposed.hook.findMethod
 import com.drdisagree.xmorphclock.xposed.hook.hookAfter
@@ -51,6 +52,7 @@ class TranssionClockAdapter : ClockAdapter {
         }
     }
 
+    private val depthLayers = WeakHashMap<ViewGroup, View>()
     private val watched = WeakHashMap<ViewGroup, Boolean>()
 
     private fun watch(host: ClockHost, root: ViewGroup) {
@@ -68,6 +70,7 @@ class TranssionClockAdapter : ClockAdapter {
         if (!host.isEnabled) {
             stock.transitionAlpha = 1f
             slots.remove(root)?.let { root.removeView(it) }
+            depthLayers.remove(root)?.let { root.removeView(it) }
             return
         }
 
@@ -84,6 +87,21 @@ class TranssionClockAdapter : ClockAdapter {
             reapply(root, slot)
             HookReporter.adapter(name)
         }
+        // the wallpaper subject goes directly above our clock
+        val layer = depthLayers[root] ?: DepthLayer(stock.context).also {
+            it.id = View.generateViewId()
+            depthLayers[root] = it
+        }
+        if (layer.parent !== root) {
+            (layer.parent as? ViewGroup)?.removeView(layer)
+            root.addView(
+                layer,
+                root.indexOfChild(slot) + 1,
+                ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            )
+        }
+        if (layer.visibility != stock.visibility) layer.visibility = stock.visibility
+
         if (slot.visibility != stock.visibility) slot.visibility = stock.visibility
         if (slot.alpha != stock.alpha) slot.alpha = stock.alpha
     }
