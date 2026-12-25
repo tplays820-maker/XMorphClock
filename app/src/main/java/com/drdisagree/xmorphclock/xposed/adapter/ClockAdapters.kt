@@ -6,7 +6,10 @@ import com.drdisagree.xmorphclock.xposed.report.HookReporter
 
 object ClockAdapters {
 
+    private val transsion = TranssionClockAdapter()
+
     private val adapters: List<ClockAdapter> = listOf(
+        transsion,
         ComposeElementAdapter(),
         ClockSectionAdapter(),
         ClockSwitchAdapter()
@@ -17,7 +20,8 @@ object ClockAdapters {
             val probes = adapter.probes().entries.joinToString { (symbol, found) -> "$symbol=" + if (found) "ok" else "missing" }
             HookReporter.probe("${adapter.name}: " + (if (adapter.isSupported()) "supported" else "unsupported") + " [$probes]")
         }
-        val supported = adapters.filter { it.isSupported() }
+        // XOS still ships the unused AOSP classes, so its own adapter must be the only one
+        val supported = if (transsion.isSupported()) listOf(transsion) else adapters.filter { it.isSupported() }
         HookReporter.adapter(supported.joinToString(SEPARATOR) { it.name }.ifEmpty { null })
         if (supported.isEmpty()) {
             HookEnv.log("No supported clock adapter")
