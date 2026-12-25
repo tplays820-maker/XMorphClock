@@ -1,12 +1,12 @@
 package com.drdisagree.xmorphclock.data.repository
 
+import android.graphics.Bitmap
 import com.drdisagree.xmorphclock.data.source.WallpaperSource
 import com.drdisagree.xmorphclock.data.source.depth.DepthStore
 import com.drdisagree.xmorphclock.data.source.depth.SubjectSegmenter
 import com.drdisagree.xmorphclock.domain.model.DepthModelState
 import com.drdisagree.xmorphclock.domain.model.DepthSettings
 import com.drdisagree.xmorphclock.domain.model.DepthStatus
-import com.drdisagree.xmorphclock.domain.model.DepthSubject
 import com.drdisagree.xmorphclock.domain.repository.DepthRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +25,7 @@ class DepthRepositoryImpl(
 ) : DepthRepository {
 
     override val settings: Flow<DepthSettings> = store.settings
-    override val subject: Flow<DepthSubject?> = store.subject
+    override val subject: Flow<Bitmap?> = store.subject
     override val modelState: Flow<DepthModelState> = flow {
         segmenter.check()
         emitAll(segmenter.state)
@@ -36,7 +36,10 @@ class DepthRepositoryImpl(
     init {
         scope.launch {
             store.loadPreview()
-            if (store.settings.value.enabled && (store.isOutdated || !source.hasFrame())) source.requestFrame()
+            if (store.settings.value.enabled && source.lastFrame() == null) {
+                source.requestFrame()
+                source.refresh()?.let { processor.process(it, 1f) }
+            }
         }
     }
 
@@ -45,15 +48,21 @@ class DepthRepositoryImpl(
     }
 
     override suspend fun retry() {
-        val frame = source.lastFrame() ?: return source.requestFrame()
+        val frame = frame() ?: return
         processor.process(frame, source.frameScale, force = true)
     }
 
     override suspend fun setEnabled(enabled: Boolean) {
         store.setEnabled(enabled)
         if (!enabled) return
-        val frame = source.lastFrame() ?: return source.requestFrame()
+        val frame = frame() ?: return
         processor.process(frame, source.frameScale, force = store.subject.value == null)
+    }
+
+    // Some ROMs (XOS) never send a lockscreen frame, so read the wallpaper file with root instead
+    private suspend fun frame(): Bitmap? = source.lastFrame() ?: run {
+        source.requestFrame()
+        source.refresh()
     }
 
     override suspend fun setOpacity(opacity: Float) = store.setOpacity(opacity)
