@@ -3,6 +3,7 @@ package com.drdisagree.xmorphclock.xposed
 import com.drdisagree.xmorphclock.xposed.home.HomeClockContract
 import com.drdisagree.xmorphclock.xposed.hook.HookEnv
 import com.drdisagree.xmorphclock.xposed.launcher.LauncherModule
+import com.drdisagree.xmorphclock.xposed.launcher.XosHomeDepth
 import com.drdisagree.xmorphclock.xposed.systemui.SystemUiModule
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam
@@ -24,6 +25,11 @@ class ModuleMain : XposedModule() {
             SystemUiModule.PACKAGE -> {
                 HookEnv.init(this, param.classLoader)
                 SystemUiModule.start()
+            }
+
+            in XosHomeDepth.PACKAGES -> {
+                HookEnv.init(this, param.classLoader)
+                XosHomeDepth.start()
             }
 
             in HomeClockContract.LAUNCHERS -> {
