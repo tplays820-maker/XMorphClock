@@ -7,6 +7,7 @@ import com.drdisagree.xmorphclock.data.source.depth.SubjectSegmenter
 import com.drdisagree.xmorphclock.domain.model.DepthModelState
 import com.drdisagree.xmorphclock.domain.model.DepthSettings
 import com.drdisagree.xmorphclock.domain.model.DepthStatus
+import com.drdisagree.xmorphclock.domain.model.DepthSubject
 import com.drdisagree.xmorphclock.domain.repository.DepthRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,7 @@ class DepthRepositoryImpl(
 ) : DepthRepository {
 
     override val settings: Flow<DepthSettings> = store.settings
-    override val subject: Flow<Bitmap?> = store.subject
+    override val subject: Flow<DepthSubject?> = store.subject
     override val modelState: Flow<DepthModelState> = flow {
         segmenter.check()
         emitAll(segmenter.state)
@@ -36,9 +37,9 @@ class DepthRepositoryImpl(
     init {
         scope.launch {
             store.loadPreview()
-            if (store.settings.value.enabled && source.lastFrame() == null) {
+            if (store.settings.value.enabled && (store.isOutdated || !source.hasFrame())) {
                 source.requestFrame()
-                source.refresh()?.let { processor.process(it, 1f) }
+                if (!source.hasFrame()) source.refresh()?.let { processor.process(it, 1f) }
             }
         }
     }
@@ -49,14 +50,14 @@ class DepthRepositoryImpl(
 
     override suspend fun retry() {
         val frame = frame() ?: return
-        processor.process(frame, source.frameScale, force = true)
+        processor.process(frame, if (source.hasFrame()) source.frameScale else 1f, force = true)
     }
 
     override suspend fun setEnabled(enabled: Boolean) {
         store.setEnabled(enabled)
         if (!enabled) return
         val frame = frame() ?: return
-        processor.process(frame, source.frameScale, force = store.subject.value == null)
+        processor.process(frame, if (source.hasFrame()) source.frameScale else 1f, force = store.subject.value == null)
     }
 
     // Some ROMs (XOS) never send a lockscreen frame, so read the wallpaper file with root instead
