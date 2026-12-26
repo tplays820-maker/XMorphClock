@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 /** XOS Launcher: draws the wallpaper subject over the home screen icons and widgets. */
 internal object XosHomeDepth {
 
-    val PACKAGES = listOf("com.transsion.XOSLauncher", "com.transsion.hilauncher")
+        val PACKAGES = listOf("com.transsion.launcher3")
 
     private val views = WeakHashMap<Activity, SubjectView>()
     private val mainHandler = Handler(Looper.getMainLooper())
